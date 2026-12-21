@@ -6,7 +6,7 @@ Sakarya University, Software Engineering, System Programming 2026-2027 Fall, Ter
 |---|---|
 | [Name (number)] | Student 1: mini-shell and redirection |
 | Taha Dervişoğlu (B221202066) | Student 2: directory and inode analysis |
-| [Name (number)] | Student 3: file operations and benchmark |
+| Efe Akıncı (B231202069) | Student 3: file operations and benchmark |
 
 ## Build
 
