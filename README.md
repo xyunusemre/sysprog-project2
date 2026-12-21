@@ -1,0 +1,85 @@
+# SysProg Project 2: Custom Mini-Shell and File System Analysis Tool
+
+Sakarya University, Software Engineering, System Programming 2026-2027 Fall, Term Project 2.
+
+| Member | Module |
+|---|---|
+| [Name (number)] | Student 1: mini-shell and redirection |
+| [Name (number)] | Student 2: directory and inode analysis |
+| [Name (number)] | Student 3: file operations and benchmark |
+
+## Build
+
+```sh
+make          # builds ./minishell and ./mycat_bench
+make test     # builds, then runs tests/test_suite.sh
+make clean    # removes build/, minishell, mycat_bench
+```
+
+Compiled with `gcc -std=c11 -D_XOPEN_SOURCE=700 -Wall -Wextra -Wpedantic` and no warnings.
+
+## Run
+
+```sh
+./minishell
+minishell> echo hello > out.txt
+minishell> cat < out.txt
+hello
+minishell> exit
+```
+
+When standard input is not a terminal, no prompt is printed, so commands can be piped in:
+`printf 'echo hi\n' | ./minishell`. At end of input (Ctrl-D) or `exit`, minishell exits
+with the status of the last command.
+
+Exit statuses of commands: 127 = command not found, 126 = cannot execute (e.g. permission
+denied), 1 = a redirection file could not be opened, 2 = syntax error, 128+N = killed by signal N.
+
+## Supported commands
+
+- External commands, run with `fork()` + `execvp()` and waited for with `waitpid()`.
+- Shell commands: `exit [N]`, `cd [dir]`.
+- Built-ins: `myls [-F] [dir]`, `mydu [-n] [dir]`, `mylink`, `mysymlink`, `myreadlink`,
+  `mychmod`, `myumask`, `myunlink`, `unlink_demo`, `mycat_bench`.
+- Arguments are split on blanks; text in `'...'` or `"..."` is a single argument.
+
+## Redirection
+
+| Operator | Meaning |
+|---|---|
+| `> f` | stdout to f (create / truncate) |
+| `>> f` | stdout appended to f |
+| `< f` | stdin from f |
+| `2> f` | stderr to f |
+| `2>&1` | stderr to wherever stdout points at that moment |
+| `N> f` | descriptor N (0-9) to f |
+
+Redirections are applied from left to right, in the child process, before `execvp()`:
+
+- `cmd > out.txt 2>&1`: stdout and stderr both go to `out.txt`.
+- `cmd 2>&1 > out.txt`: stderr goes to the old stdout (the terminal), stdout goes to `out.txt`.
+
+## Tests
+
+`make test` runs all scenarios in a temporary directory and prints PASS/FAIL for each one.
+Scenarios are named after the minimum test list of the assignment (T1-T10); extra checks are named X1, X2, ...
+
+| File | Scenarios |
+|---|---|
+| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X7: quoting, syntax errors, exit codes, descriptor leaks |
+| `tests/t_dir.sh` | T6-T7: `myls -F`, `mydu` |
+| `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark |
+
+## Experiments
+
+| Command | Experiment | Output |
+|---|---|---|
+| `make e1` | E1: redirection order (RQ1/H4), compared with bash | `doc/results/E1.csv`, `doc/results/E1.md` |
+
+## Known limitations
+
+- Pipes, `&`, `;`, job control, variable expansion and globbing are not supported.
+- In `N>`, N is a single digit (0-9). Escape sequences inside quotes are not interpreted.
+- `cd` does not accept redirections.
+- A built-in with redirections runs in a child process, so `myumask` changes the shell's mask only when called without redirections.
+- Ctrl-C terminates the shell (no signal handling).

@@ -1,0 +1,9 @@
+id,command,stdout_target,stderr_target,file_contents,runs,consistent,matches_bash
+1,"cmd > f.txt 2>&1","f.txt","f.txt","f.txt=[OUT\nERR]",3,yes,yes
+2,"cmd 2>&1 > f.txt","f.txt","terminal-stdout","f.txt=[OUT]",3,yes,yes
+3,"cmd > o.txt 2> e.txt","o.txt","e.txt","e.txt=[ERR] o.txt=[OUT]",3,yes,yes
+4,"cmd 2> e.txt > o.txt","o.txt","e.txt","e.txt=[ERR] o.txt=[OUT]",3,yes,yes
+5,"cmd 2>&1","terminal-stdout","terminal-stdout","(no file)",3,yes,yes
+6,"cmd 2> f.txt 1>&2","f.txt","f.txt","f.txt=[OUT\nERR]",3,yes,yes
+7,"cmd > f.txt 2> f.txt","lost (overwritten)","f.txt","f.txt=[ERR]",3,yes,yes
+8,"cmd > a.txt > b.txt","b.txt","terminal-stderr","a.txt=[] b.txt=[OUT]",3,yes,yes
