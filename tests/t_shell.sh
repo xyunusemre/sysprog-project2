@@ -36,10 +36,16 @@ check "T2 '>' creates and '>>' appends" test "$(cat out.txt)" = $'test\nmore'
 run_ms 'echo again > out.txt'
 check "T2 '>' truncates an existing file" test "$(cat out.txt)" = "again"
 
+run_ms 'echo first >> new_append.txt'
+check "T2 '>>' creates a missing file" test "$(cat new_append.txt 2>/dev/null)" = "first"
+
 # ---------------------------------------------------------------- T3
 printf 'line1\nline2\n' > input.txt
 out=$(run_ms 'cat < input.txt')
 check "T3 '<' takes stdin from a file" test "$out" = $'line1\nline2'
+
+run_ms 'cat < input.txt > copy.txt'
+check "T3 '<' and '>' together (separate source and target)" cmp -s input.txt copy.txt
 
 # ---------------------------------------------------------------- T4
 # ls writes "exists.txt" to stdout and an error about missing.txt to stderr.
@@ -72,6 +78,13 @@ check "T5 '9>' redirects descriptor 9" test "$(cat fd9.txt 2>/dev/null)" = "to-f
 out=$(run_ms 'echo "a  b" '"'c d'")
 check "X1 quoted text is one argument" test "$out" = "a  b c d"
 
+out=$(run_ms 'echo "a > b" '"'2>&1'")
+check "X1 operators inside quotes are plain text" test "$out" = "a > b 2>&1"
+check "X1 quoted '>' does not create a file"      test ! -e b
+
+run_ms 'echo attached>attached.txt'
+check "X1 operator written without spaces" test "$(cat attached.txt 2>/dev/null)" = "attached"
+
 run_ms 'echo hi >' 'echo "unterminated' 'echo a 2>&' 'echo a | wc' '> only.txt' 'echo still-alive' \
     > x2.out 2> x2.err
 check "X2 missing file name is reported"          grep -q "missing file name after '>'" x2.err
@@ -99,6 +112,13 @@ base=$(run_ms 'ls /proc/self/fd' | tr '\n' ' ')
 run_ms 'ls /proc/self/fd < in.txt > x6.txt 2> x6.err'
 redir=$(tr '\n' ' ' < x6.txt)
 check "X6 no descriptor leak after dup2 (got: $redir)" test "$redir" = "$base"
+
+# A built-in with a redirection runs in a child: its stderr goes to the file and the
+# shell's own stderr is untouched afterwards. Works with the stub and the real mydu
+# (both print an error for a missing directory).
+run_ms 'mydu no_such_dir_xyz 2> x8.err' 'no_such_command_xyz' > x8.out 2> x8.term_err
+check "X8 built-in stderr can be redirected"           test -s x8.err
+check "X8 shell stderr unchanged after built-in redirection" grep -q 'command not found' x8.term_err
 
 # Write permission denied on the target file (root ignores permission bits, so skip).
 if [ "$(id -u)" -ne 0 ]; then
