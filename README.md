@@ -5,7 +5,7 @@ Sakarya University, Software Engineering, System Programming 2026-2027 Fall, Ter
 | Member | Module |
 |---|---|
 | [Name (number)] | Student 1: mini-shell and redirection |
-| [Name (number)] | Student 2: directory and inode analysis |
+| Taha Dervişoğlu (B221202066) | Student 2: directory and inode analysis |
 | [Name (number)] | Student 3: file operations and benchmark |
 
 ## Build
@@ -67,7 +67,7 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 | File | Scenarios |
 |---|---|
 | `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X8: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection |
-| `tests/t_dir.sh` | T6-T7: `myls -F`, `mydu` |
+| `tests/t_dir.sh` | T6-T7: `myls -F` suffixes and order; `mydu` totals with and without hard links, links to parents, deep trees, permission errors |
 | `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark |
 
 ## Experiments
@@ -75,6 +75,10 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 | Command | Experiment | Output |
 |---|---|---|
 | `make e1` | E1: redirection order (RQ1/H4), compared with bash | `doc/results/E1.csv`, `doc/results/E1.md` |
+| `make e2` | E2: traversal time against number of files and depth (RQ2) | `doc/results/E2.csv`, `doc/results/E2.md` |
+| `make e3` | E3: total size with and without inode tracking (RQ3/H3) | `doc/results/E3.csv`, `doc/results/E3.md` |
+
+The charts of E2 and E3 are drawn with `python3 doc/results/plot_s2.py` (needs matplotlib).
 
 ## Known limitations
 
@@ -82,4 +86,5 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 - In `N>`, N is a single digit (0-9). Escape sequences inside quotes are not interpreted.
 - `cd` does not accept redirections.
 - A built-in with redirections runs in a child process, so `myumask` changes the shell's mask only when called without redirections.
+- `myls` does not show hidden files. `mydu` reports paths longer than 4096 bytes as errors.
 - Ctrl-C terminates the shell (no signal handling).

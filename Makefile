@@ -3,6 +3,7 @@
 #   make / make all  -> builds ./minishell and ./mycat_bench
 #   make test        -> builds, then runs tests/test_suite.sh
 #   make e1          -> runs experiment E1 (redirection order)
+#   make e2, make e3 -> runs experiments E2 (traversal) and E3 (inode tracking)
 #   make clean       -> removes object files, binaries and temporary outputs
 #
 # New .c files under src/ are picked up automatically (wildcard).
@@ -39,9 +40,16 @@ test: all
 e1: all
 	bash tests/e1_redirection.sh
 
+# Experiments E2 (RQ2) and E3 (RQ3/H3): write E2.* and E3.* to doc/results/
+e2: all
+	bash tests/e2_traversal.sh
+
+e3: all
+	bash tests/e3_inode.sh
+
 clean:
 	rm -rf build minishell mycat_bench
 
-.PHONY: all test e1 clean
+.PHONY: all test e1 e2 e3 clean
 
 -include $(wildcard build/*.d)
