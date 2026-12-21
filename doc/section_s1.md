@@ -74,7 +74,7 @@ All built-ins share one signature, `int builtin_xxx(int argc, char **argv)`, and
 | 7 | `cmd > f.txt 2> f.txt` | lost (overwritten) | f.txt | `f.txt=[ERR]` | yes |
 | 8 | `cmd > a.txt > b.txt` | b.txt | terminal-stderr | `a.txt=[] b.txt=[OUT]` | yes |
 
-All 8 scenarios gave the same result in all 3 runs and matched bash. The automated tests T1-T5 and the extra checks X1-X7 pass (`make test`).
+All 8 scenarios gave the same result in all 3 runs and matched bash. The automated tests T1-T5 and the extra checks X1-X8 pass (`make test`).
 
 **Table E1.2.** Descriptor table step by step for scenarios 1 and 2 (`tty` = the terminal inherited from the shell).
 

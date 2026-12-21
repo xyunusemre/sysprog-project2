@@ -66,7 +66,7 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 
 | File | Scenarios |
 |---|---|
-| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X7: quoting, syntax errors, exit codes, descriptor leaks |
+| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X8: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection |
 | `tests/t_dir.sh` | T6-T7: `myls -F`, `mydu` |
 | `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark |
 
