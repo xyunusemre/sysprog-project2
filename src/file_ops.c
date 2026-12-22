@@ -127,12 +127,20 @@ int builtin_mychmod(int argc, char **argv) {
     return 0;
 }
 
+/* Shows what the mask does: the kernel clears the masked bits of the requested mode
+ * (mode & ~mask). Programs usually request 0666 for files and 0777 for directories. */
+static void print_mask_effect(mode_t mask) {
+    printf("effect: new files 0666 -> %04o, new directories 0777 -> %04o\n",
+           (unsigned int)(0666 & ~mask), (unsigned int)(0777 & ~mask));
+}
+
 int builtin_myumask(int argc, char **argv) {
     if (argc == 1) {
         /* POSIX umask() both sets and returns the mask; read then restore it. */
         mode_t current = umask(0);
         umask(current);
-        printf("%04o\n", (unsigned int)current);
+        printf("umask: %04o\n", (unsigned int)current);
+        print_mask_effect(current);
         return 0;
     }
 
@@ -146,6 +154,7 @@ int builtin_myumask(int argc, char **argv) {
         mode_t old_mask = umask(new_mask);
         printf("old umask: %04o, new umask: %04o\n",
                (unsigned int)old_mask, (unsigned int)new_mask);
+        print_mask_effect(new_mask);
         return 0;
     }
 

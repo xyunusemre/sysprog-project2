@@ -1,0 +1,17 @@
+a session read from a file
+test
+more
+out.txt
+dir/
+hard.txt
+out.txt
+sym.txt@
+total: 10 bytes (0.01 KiB)
+files: 2, directories: 2, repeated hard links skipped: 1, errors: 0
+total: 20 bytes (0.02 KiB)
+files: 2, directories: 2, repeated hard links skipped: 0, errors: 0
+total: 10 bytes (0.01 KiB)
+files: 3, directories: 2, repeated hard links skipped: 1, errors: 0
+OUT
+ERR
+last line

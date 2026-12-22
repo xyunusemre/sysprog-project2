@@ -15,7 +15,7 @@ Each problem is connected to a research question (RQ1-RQ4) and, where the assign
 <!-- part: background -->
 ## 2. Technical background
 
-This section explains only the system calls and concepts that the program uses. Each part was written by the member who uses them.
+This section explains only the system calls and concepts that the program uses. Each part covers the calls of one module.
 
 <!-- part: architecture -->
 ## 3. System architecture
@@ -56,7 +56,7 @@ stdin --getline()--> shell_loop --> parse_line --> command_t { argv[], redirs[] 
 | {S2} | `myls -F`, `mydu`, `mydu -n`, inode sets, walk without recursion | RQ2, RQ3, H3 | E2, E3 |
 | {S3} | Link, permission and unlink commands, four-method copy benchmark | RQ4, H1, H2 | E4 |
 
-**Build and tests.** `make` builds `minishell` and the standalone `mycat_bench` with `-std=c11 -Wall -Wextra -Wpedantic` and produces no warnings; `make clean` removes all build output. `make test` runs `tests/test_suite.sh`, which creates a temporary directory, drives `minishell` through its standard input and prints PASS or FAIL for each check. It covers the ten minimum scenarios of the assignment (T1-T10) and further checks of error handling, descriptor leaks and boundary cases: 93 checks, all passing, without root rights. The suite also passes in a build with `-fsanitize=address,undefined`. The experiments are run with `make e1`, `make e2`, `make e3`, `make e4` and `make e4-large`, which write their raw data to `doc/results/`.
+**Build and tests.** `make` builds `minishell` and the standalone `mycat_bench` with `-std=c11 -Wall -Wextra -Wpedantic` and produces no warnings; `make clean` removes all build output. `make test` runs `tests/test_suite.sh`, which creates a temporary directory, drives `minishell` through its standard input and prints PASS or FAIL for each check. Input and expected output are stored in `tests/testdata/` and `tests/expected/`. It covers the ten minimum scenarios of the assignment (T1-T10) and further checks of error handling, descriptor leaks and boundary cases: 95 checks, all passing, without root rights. The suite also passes in a build with `-fsanitize=address,undefined`. The experiments are run with `make e1`, `make e2`, `make e3`, `make e4` and `make e4-large`, which write their raw data to `doc/results/`.
 
 <!-- part: design -->
 ## 4. Design decisions
@@ -64,7 +64,7 @@ stdin --getline()--> shell_loop --> parse_line --> command_t { argv[], redirs[] 
 <!-- part: method -->
 ## 5. Experimental method
 
-The four experiments follow the same rules. The independent variable, the recorded outcome and the conditions held constant are stated for each experiment. Table 3 lists the research questions and the hypotheses as they were given in the assignment; the hypotheses were not assumed to be true, and Section 7 decides each one from the data. All runs of one experiment were made on the same machine, with the same file system and the same test data, which every script generates itself in a temporary directory. Because the members worked on their own computers, the machines differ between experiments; each subsection names its environment, and the times of different experiments are not compared with each other.
+The four experiments follow the same rules. The independent variable, the recorded outcome and the conditions held constant are stated for each experiment. Table 3 lists the research questions and the hypotheses as they were given in the assignment; the hypotheses were not assumed to be true, and Section 7 decides each one from the data. All runs that are compared with each other were made on the same machine, with the same file system and the same test data, which every script generates itself in a temporary directory. The machines differ between the experiments, and E4 has a follow-up on a second machine; each subsection names its environment, and times from different machines are never compared.
 
 **Table 3.** Research questions, hypotheses and experiments.
 
@@ -102,7 +102,7 @@ Table 4 summarises the decision on each hypothesis; the subsections below interp
 <!-- part: conclusion -->
 ## 8. Conclusion and future work
 
-The project shows that the behaviour of a shell and of file system tools follows directly from a few kernel rules, and that these rules can be measured. Three lessons stand out. First, a descriptor copy made with `dup2()` takes the target that the source has at that moment, so the order of redirections is part of their meaning (E1). Second, an inode, not a name, identifies a file: a tool that counts names counts hard-linked data several times (E3), and a walk that follows symbolic links can loop forever. Third, the cost of I/O is dominated by the number of system calls: copying 20 MiB one byte per call took 37.6 s, while a 64 KiB buffer reached the 10 ms resolution of the timer, and the stdio buffer removed most of this cost even for one-byte calls (E4).
+The project shows that the behaviour of a shell and of file system tools follows directly from a few kernel rules, and that these rules can be measured. Three lessons stand out. First, a descriptor copy made with `dup2()` takes the target that the source has at that moment, so the order of redirections is part of their meaning (E1). Second, an inode, not a name, identifies a file: a tool that counts names counts hard-linked data several times (E3), and a walk that follows symbolic links can loop forever. Third, the cost of I/O is dominated by the number of system calls: copying 20 MiB one byte per call took 37.6 s, while 128-byte buffers already reduced this to 0.39 s; beyond 8 KiB, larger buffers gained little, and the stdio buffer removed most of this cost even for one-byte calls (E4).
 
 The tests were as important as the code. Comparing every redirection scenario with bash, cross-checking every `mydu` total with `find`, and verifying every copy with `cmp` turned the hypotheses into checked results.
 

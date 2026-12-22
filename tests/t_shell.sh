@@ -40,9 +40,9 @@ run_ms 'echo first >> new_append.txt'
 check "T2 '>>' creates a missing file" test "$(cat new_append.txt 2>/dev/null)" = "first"
 
 # ---------------------------------------------------------------- T3
-printf 'line1\nline2\n' > input.txt
+cp "$ROOT/tests/testdata/input.txt" input.txt
 out=$(run_ms 'cat < input.txt')
-check "T3 '<' takes stdin from a file" test "$out" = $'line1\nline2'
+check "T3 '<' takes stdin from a file" test "$out" = "$(cat "$ROOT/tests/testdata/input.txt")"
 
 run_ms 'cat < input.txt > copy.txt'
 check "T3 '<' and '>' together (separate source and target)" cmp -s input.txt copy.txt
@@ -125,6 +125,16 @@ check "X8 shell stderr unchanged after built-in redirection" grep -q 'command no
 printf 'mydu no_such_dir_xyz 2> x9.err\necho once\n' > x9_cmds.txt
 out=$("$MS" < x9_cmds.txt)
 check "X9 commands from a file run exactly once after a redirected built-in" test "$out" = "once"
+
+# A whole session read from a file, using all three modules; the output is compared line by
+# line with the expected output (tests/testdata/session.txt, tests/expected/session.txt).
+mkdir -p session
+(cd session && "$MS" < "$ROOT/tests/testdata/session.txt" > ../session.out 2> ../session.err)
+if diff "$ROOT/tests/expected/session.txt" session.out > session.diff && [ ! -s session.err ]; then
+    pass "X12 complete session from a file gives the expected output"
+else
+    fail "X12 complete session from a file gives the expected output" "$(head -5 session.diff session.err)"
+fi
 
 # execvp() reports EACCES for a PATH entry it cannot use, even if the command exists nowhere.
 # A directory named like the command causes this for every user, also for root.

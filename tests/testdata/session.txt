@@ -1,0 +1,18 @@
+echo "a session read from a file"
+
+echo test > out.txt
+echo more >> out.txt
+cat < out.txt
+mkdir dir
+mylink out.txt hard.txt
+mysymlink out.txt sym.txt
+myreadlink sym.txt
+myls -F
+mydu
+mydu -n
+mydu > du.txt
+cat du.txt
+sh -c 'echo OUT; echo ERR >&2' > both.txt 2>&1
+cat both.txt
+no_such_command_xyz 2> err.txt
+echo last line

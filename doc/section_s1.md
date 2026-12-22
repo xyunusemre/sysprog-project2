@@ -10,7 +10,7 @@
 - **dup2(old, new)** makes `new` refer to the same open file description as `old`, closing `new` first if it was open. It copies what `old` refers to *at that moment*; later changes to `old` do not affect `new`. This is the reason why the order of redirections matters (RQ1).
 - **open()** is used with `O_WRONLY|O_CREAT|O_TRUNC` for `>`, `O_WRONLY|O_CREAT|O_APPEND` for `>>` and `O_RDONLY` for `<`. The mode `0644` is reduced by the process umask.
 
-## 3. System architecture (draft for the shared section)
+## 3. System architecture
 
 ```
 stdin --getline()--> shell_loop --> parse_line --> command_t { argv[], redirs[] (in written order) }
@@ -57,7 +57,7 @@ All built-ins share one signature, `int builtin_xxx(int argc, char **argv)`, and
 - **Reference:** each command line is also run with GNU bash 5.2.21; the minishell result must be identical.
 - **Repetitions:** every scenario is run 3 times with minishell to check that the result is deterministic.
 - **Tool:** `make e1` (`tests/e1_redirection.sh`), which writes `doc/results/E1.csv` and `doc/results/E1.md`.
-- **Environment:** Linux 6.18.44-fc-v4990, ext4 file system, gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU bash, version 5.2.21(1)-release. E1 checks behaviour, not speed, so the result does not depend on the hardware.
+- **Environment:** virtual machine with 2 CPUs (Intel Xeon @ 2.10 GHz), Linux 6.18.44, ext4 file system, gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU bash, version 5.2.21(1)-release. E1 checks behaviour, not speed, so the result does not depend on the hardware.
 
 ## 6. Results: E1
 
@@ -74,7 +74,7 @@ All built-ins share one signature, `int builtin_xxx(int argc, char **argv)`, and
 | 7 | `cmd > f.txt 2> f.txt` | lost (overwritten) | f.txt | `f.txt=[ERR]` | yes |
 | 8 | `cmd > a.txt > b.txt` | b.txt | terminal-stderr | `a.txt=[] b.txt=[OUT]` | yes |
 
-All 8 scenarios gave the same result in all 3 runs and matched bash. The automated tests T1-T5 and the extra checks X1-X11 pass (`make test`).
+All 8 scenarios gave the same result in all 3 runs and matched bash. The automated tests T1-T5 and the extra checks X1-X12 pass (`make test`).
 
 **Table E1.2.** Descriptor table step by step for scenarios 1 and 2 (`tty` = the terminal inherited from the shell).
 

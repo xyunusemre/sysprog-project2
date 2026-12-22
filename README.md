@@ -8,6 +8,10 @@ Sakarya University, Software Engineering, System Programming 2026-2027 Fall, Ter
 | Taha Dervişoğlu (B221202066) | Student 2: directory and inode analysis |
 | Efe Akıncı (B231202069) | Student 3: file operations and benchmark |
 
+## Requirements
+
+Linux with `gcc`, `make` and `bash`; no external library. Python 3 with matplotlib and Chrome or Chromium are needed only to redraw the charts and to rebuild the report.
+
 ## Build
 
 ```sh
@@ -50,7 +54,7 @@ denied), 1 = a redirection file could not be opened, 2 = syntax error, 128+N = k
 | `mysymlink target link_name` | creates a symbolic link |
 | `myreadlink link_name` | prints the target of a symbolic link |
 | `mychmod mode file` | changes the permission bits (octal, e.g. `640`) |
-| `myumask [mask]` | shows or changes the creation mask of the shell |
+| `myumask [mask]` | shows or changes the creation mask of the shell and its effect on new files |
 | `myunlink file` | removes a name |
 | `unlink_demo file` | **deletes** the file and shows that it stays readable through an open descriptor |
 | `mycat_bench source target` | copies with all 10 variants to `target.A`, `target.B128`, ... and verifies them |
@@ -79,9 +83,13 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 
 | File | Scenarios |
 |---|---|
-| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X11: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection, `PATH` lookup, write errors |
+| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X12: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection, `PATH` lookup, write errors, a complete session |
 | `tests/t_dir.sh` | T6-T7: `myls -F` suffixes and order; `mydu` totals with and without hard links, links to parents, deep trees, permission errors |
 | `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark (correct copies, recorded measurements, same source and target) |
+
+`tests/testdata/` holds the input files and `tests/expected/` the expected output. `tests/testdata/session.txt` is a short
+session that uses all three modules; it can also be run by hand in an empty directory:
+`/path/to/minishell < /path/to/tests/testdata/session.txt`.
 
 ## Experiments
 

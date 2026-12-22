@@ -1,0 +1,11 @@
+Upper
+group_exec*
+link_dangling@
+link_dir@
+link_exec@
+link_file@
+pipe
+regular.txt
+script.sh*
+subdir/
+with space

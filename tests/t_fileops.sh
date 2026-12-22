@@ -53,6 +53,16 @@ else
     fail "T8 myumask 077 affects new file (600)" "got mode '$mode_umask'"
 fi
 
+# The mask is shown together with its effect; directories are masked from 0777.
+out_mask=$(run_ms 'myumask 027' 'mkdir masked_dir' 'myumask' 2>/dev/null)
+if [ "$(stat -c '%a' masked_dir 2>/dev/null)" = "750" ] \
+   && [ "$(printf '%s\n' "$out_mask" | sed -n 3p)" = "umask: 0027" ] \
+   && [ "$(printf '%s\n' "$out_mask" | sed -n 4p)" = "effect: new files 0666 -> 0640, new directories 0777 -> 0750" ]; then
+    pass "T8 myumask shows the mask and its effect, directory created with 750"
+else
+    fail "T8 myumask shows the mask and its effect, directory created with 750" "out='$out_mask'"
+fi
+
 # T8e: myunlink removes directory entry and decrements nlink
 run_ms 'myunlink hard.txt' >/dev/null 2>&1
 nlink_after=$(stat -c '%h' orig.txt 2>/dev/null || echo "")

@@ -30,17 +30,7 @@ ln -s script.sh ls/link_exec
 ln -s nowhere ls/link_dangling
 mkfifo ls/pipe
 
-expected='Upper
-group_exec*
-link_dangling@
-link_dir@
-link_exec@
-link_file@
-pipe
-regular.txt
-script.sh*
-subdir/
-with space'
+expected=$(cat "$ROOT/tests/expected/myls_F.txt")
 out=$(run_ms 'myls -F ls')
 check "T6 directory gets '/'"                        grep -qx 'subdir/' <<< "$out"
 check "T6 executable regular file gets '*'"          grep -qx 'script.sh\*' <<< "$out"
