@@ -6,7 +6,7 @@ Sakarya University, Software Engineering, System Programming 2026-2027 Fall, Ter
 |---|---|
 | Yunus Emre Kahraman (B221202026) | Student 1: mini-shell and redirection |
 | Taha Dervişoğlu (B221202066) | Student 2: directory and inode analysis |
-| [Name (number)] | Student 3: file operations and benchmark |
+| Efe Akinci ([number]) | Student 3: file operations and benchmark |
 
 ## Build
 
