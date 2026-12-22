@@ -206,6 +206,8 @@ def to_html(md):
             cap = re.match(r"((?:Figure) [\w.]+?)[:.] (.*)", m.group(1))
             if cap and not following.startswith("**Figure"):
                 out.append(f'<p class="caption"><strong>{cap.group(1)}.</strong> {inline(cap.group(2))}</p>')
+                following = out.pop()
+                out.append(out.pop().replace("</figure>", following + "</figure>"))
         elif re.match(r"\s*([-*]|\d+\.) ", line):
             ordered = bool(re.match(r"\s*\d+\.", line))
             items, j = [], i

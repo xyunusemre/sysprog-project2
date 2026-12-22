@@ -2,21 +2,28 @@
 # tests/bench.sh - Experiment E4 (RQ4, H1, H2): I/O buffering benchmark.
 # Generates a 20 MiB random source file in a temp directory, runs 1 warmup +
 # 3 timed runs per variant, verifies output with cmp, and writes doc/results/E4.csv.
+#
+#   make e4         20 MiB file, all 10 variants            -> doc/results/E4.csv
+#   make e4-large   512 MiB file, B and D with 1-64 KiB     -> doc/results/E4_large.csv
+#                   (needs about 1 GiB of free space in $TMPDIR, default /tmp)
+#
+# Optional environment variables: E4_BYTES (source size), E4_OUT (CSV file),
+# E4_VARIANTS (e.g. "B:1024 B:8192"; default: all variants).
 
 set -euo pipefail
 export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BENCH="$ROOT/mycat_bench"
-OUT_DIR="$ROOT/doc/results"
-CSV="$OUT_DIR/E4.csv"
+CSV="${E4_OUT:-$ROOT/doc/results/E4.csv}"
+BYTES="${E4_BYTES:-$((20 * 1024 * 1024))}"
 
 if [ ! -x "$BENCH" ]; then
     echo "bench.sh: $BENCH not found, run 'make' first" >&2
     exit 2
 fi
 
-mkdir -p "$OUT_DIR"
+mkdir -p "$(dirname "$CSV")"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/sysprog_bench.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
@@ -25,9 +32,8 @@ SRC="$WORK/src.bin"
 DST="$WORK/out.bin"
 TFILE="$WORK/time.txt"
 
-SIZE_MIB=20
-echo "Generating ${SIZE_MIB} MiB random source file..."
-head -c $((SIZE_MIB * 1024 * 1024)) /dev/urandom > "$SRC"
+echo "Generating random source file of $BYTES bytes..."
+head -c "$BYTES" /dev/urandom > "$SRC"
 
 USE_GNU_TIME=0
 if [ -x /usr/bin/time ]; then
@@ -52,6 +58,10 @@ VARIANTS=(
     "D 8192"
     "D 65536"
 )
+if [ -n "${E4_VARIANTS:-}" ]; then
+    read -r -a VARIANTS <<< "$E4_VARIANTS"
+    VARIANTS=("${VARIANTS[@]/:/ }")
+fi
 
 run_once() {
     local method="$1"

@@ -39,9 +39,22 @@ denied), 1 = a redirection file could not be opened, 2 = syntax error, 128+N = k
 
 - External commands, run with `fork()` + `execvp()` and waited for with `waitpid()`.
 - Shell commands: `exit [N]`, `cd [dir]`.
-- Built-ins: `myls [-F] [dir]`, `mydu [-n] [dir]`, `mylink`, `mysymlink`, `myreadlink`,
-  `mychmod`, `myumask`, `myunlink`, `unlink_demo`, `mycat_bench`.
+- Built-ins: see the table below.
 - Arguments are split on blanks; text in `'...'` or `"..."` is a single argument.
+
+| Built-in | Effect |
+|---|---|
+| `myls [-F] [dir]` | sorted file names; `-F` adds `/` directory, `@` symbolic link, `*` executable |
+| `mydu [-n] [dir]` | total logical size; hard links are counted once, with `-n` every time |
+| `mylink source target` | creates a hard link |
+| `mysymlink target link_name` | creates a symbolic link |
+| `myreadlink link_name` | prints the target of a symbolic link |
+| `mychmod mode file` | changes the permission bits (octal, e.g. `640`) |
+| `myumask [mask]` | shows or changes the creation mask of the shell |
+| `myunlink file` | removes a name |
+| `unlink_demo file` | **deletes** the file and shows that it stays readable through an open descriptor |
+| `mycat_bench source target` | copies with all 10 variants to `target.A`, `target.B128`, ... and verifies them |
+| `mycat_bench -m A\|B\|C\|D [-b BYTES] source target` | one variant, for timing from outside |
 
 ## Redirection
 
@@ -66,9 +79,9 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 
 | File | Scenarios |
 |---|---|
-| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X9: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection |
+| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X11: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection, `PATH` lookup, write errors |
 | `tests/t_dir.sh` | T6-T7: `myls -F` suffixes and order; `mydu` totals with and without hard links, links to parents, deep trees, permission errors |
-| `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark |
+| `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark (correct copies, recorded measurements, same source and target) |
 
 ## Experiments
 
@@ -77,7 +90,8 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 | `make e1` | E1: redirection order (RQ1/H4), compared with bash | `doc/results/E1.csv`, `doc/results/E1.md` |
 | `make e2` | E2: traversal time against number of files and depth (RQ2) | `doc/results/E2.csv`, `doc/results/E2.md` |
 | `make e3` | E3: total size with and without inode tracking (RQ3/H3) | `doc/results/E3.csv`, `doc/results/E3.md` |
-| `bash tests/bench.sh` | E4: copy time of the four methods against buffer size (RQ4/H1/H2), 20 MiB file, 3 runs | `doc/results/E4.csv` |
+| `make e4` | E4: copy time of the four methods against buffer size (RQ4/H1/H2), 20 MiB file, 3 runs; method A takes several minutes | `doc/results/E4.csv` |
+| `make e4-large` | E4 follow-up: large buffers with a 512 MiB file; needs 1 GiB in `$TMPDIR` | `doc/results/E4_large.csv` |
 
 The charts are drawn with `python3 doc/results/plot_s2.py` (E2, E3) and `python3 doc/results/plot_s3.py` (E4); both need matplotlib.
 

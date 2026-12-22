@@ -1,3 +1,9 @@
+/*
+ * bench.c - Student 3: four-method copy benchmark (read/write vs stdio).
+ *
+ * Linked into both minishell (built-in) and the standalone mycat_bench program.
+ * The program does not measure time itself: tests/bench.sh times it from outside.
+ */
 #include "bench.h"
 
 #include <errno.h>
@@ -241,7 +247,12 @@ static int verify_copy(const char *src, const char *dst, off_t *dst_size_out) {
     unsigned char *b2 = NULL;
     int match = 0;
 
-    if (stat(src, &st_src) != 0 || stat(dst, &st_dst) != 0) {
+    if (stat(src, &st_src) != 0) {
+        fprintf(stderr, "mycat_bench: stat '%s': %s\n", src, strerror(errno));
+        return 0;
+    }
+    if (stat(dst, &st_dst) != 0) {
+        fprintf(stderr, "mycat_bench: stat '%s': %s\n", dst, strerror(errno));
         return 0;
     }
     if (dst_size_out != NULL) {
@@ -254,12 +265,14 @@ static int verify_copy(const char *src, const char *dst, off_t *dst_size_out) {
     b1 = malloc(VERIFY_BUF_SIZE);
     b2 = malloc(VERIFY_BUF_SIZE);
     if (b1 == NULL || b2 == NULL) {
+        fprintf(stderr, "mycat_bench: malloc: %s\n", strerror(errno));
         goto cleanup;
     }
 
     f1 = fopen(src, "rb");
-    f2 = fopen(dst, "rb");
+    f2 = (f1 != NULL) ? fopen(dst, "rb") : NULL;
     if (f1 == NULL || f2 == NULL) {
+        fprintf(stderr, "mycat_bench: fopen '%s': %s\n", f1 == NULL ? src : dst, strerror(errno));
         goto cleanup;
     }
 
@@ -291,6 +304,31 @@ cleanup:
         fclose(f2);
     }
     return match;
+}
+
+/* Checks the arguments before any target is opened. Opening the target truncates it, so
+ * copying a file onto itself (same name, hard link or symbolic link) would destroy the
+ * source. Two names refer to the same file if (st_dev, st_ino) are equal.
+ * Returns 0 if the copy may start, 1 otherwise (error printed). */
+static int check_paths(const char *src, const char *dst) {
+    struct stat st_src;
+    struct stat st_dst;
+
+    if (stat(src, &st_src) != 0) {
+        fprintf(stderr, "mycat_bench: stat '%s': %s\n", src, strerror(errno));
+        return 1;
+    }
+    if (!S_ISREG(st_src.st_mode)) {
+        fprintf(stderr, "mycat_bench: '%s': not a regular file\n", src);
+        return 1;
+    }
+    /* A target that does not exist yet is the normal case. */
+    if (stat(dst, &st_dst) == 0 &&
+        st_src.st_dev == st_dst.st_dev && st_src.st_ino == st_dst.st_ino) {
+        fprintf(stderr, "mycat_bench: '%s' and '%s' are the same file\n", src, dst);
+        return 1;
+    }
+    return 0;
 }
 
 static int run_variant(char method, size_t buf_size, const char *src, const char *dst) {
@@ -354,6 +392,13 @@ static int run_all_variants(const char *src, const char *dst_prefix) {
 
     size_t count = sizeof(variants) / sizeof(variants[0]);
     int all_ok = 1;
+    struct stat st;
+
+    /* Report an unusable source once instead of once per variant. */
+    if (stat(src, &st) != 0) {
+        fprintf(stderr, "mycat_bench: stat '%s': %s\n", src, strerror(errno));
+        return 1;
+    }
 
     printf("%-20s %-12s %s\n", "Variant", "Size (B)", "Status");
     printf("%-20s %-12s %s\n", "--------------------", "------------", "------");
@@ -367,7 +412,10 @@ static int run_all_variants(const char *src, const char *dst_prefix) {
         }
         snprintf(out_path, path_len, "%s.%s", dst_prefix, variants[i].suffix);
 
-        int rc = run_variant(variants[i].method, variants[i].buf_size, src, out_path);
+        int rc = check_paths(src, out_path);
+        if (rc == 0) {
+            rc = run_variant(variants[i].method, variants[i].buf_size, src, out_path);
+        }
         off_t sz = 0;
         int ok = (rc == 0) && verify_copy(src, out_path, &sz);
 
@@ -431,5 +479,8 @@ int builtin_mycat_bench(int argc, char **argv) {
         return 2;
     }
 
+    if (check_paths(argv[i], argv[i + 1]) != 0) {
+        return 1;
+    }
     return run_variant(method, buf_size, argv[i], argv[i + 1]);
 }

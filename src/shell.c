@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -277,6 +278,52 @@ fail:
  * Execution
  * ==================================================================== */
 
+/* Returns 1 if some directory in PATH contains a regular file called name.
+ *
+ * execvp() also fails with EACCES when a PATH directory cannot be searched, even if
+ * the command exists nowhere. This check separates "found but not executable" (126)
+ * from "not found" (127), so that the result is the same as in bash. */
+static int exists_in_path(const char *name)
+{
+    const char *p = getenv("PATH");
+
+    while (p != NULL && *p != '\0') {
+        size_t dlen = strcspn(p, ":");
+        size_t size = dlen + strlen(name) + 3;    /* "." for an empty entry, "/", NUL */
+        char *path = malloc(size);
+        struct stat st;
+
+        if (path == NULL)
+            return 0;
+        snprintf(path, size, "%.*s/%s", dlen > 0 ? (int)dlen : 1, dlen > 0 ? p : ".", name);
+        int found = (stat(path, &st) == 0 && S_ISREG(st.st_mode));
+        free(path);
+        if (found)
+            return 1;
+
+        p += dlen;
+        if (*p == ':')
+            p++;
+    }
+    return 0;
+}
+
+/* Writes the buffered output of a built-in and returns its final exit status.
+ * printf() only fills a buffer, so a full disk is noticed here and not in the built-in. */
+static int finish_builtin(const char *name, int rc)
+{
+    errno = 0;
+    if (fflush(stdout) != 0 || ferror(stdout)) {
+        fprintf(stderr, "minishell: %s: write error: %s\n", name,
+                errno != 0 ? strerror(errno) : "output incomplete");
+        clearerr(stdout);
+        if (rc == 0)
+            rc = 1;
+    }
+    fflush(stderr);
+    return rc;
+}
+
 int execute_command(const command_t *cmd)
 {
     const char *name = cmd->argv[0];
@@ -285,7 +332,7 @@ int execute_command(const command_t *cmd)
     /* Built-in without redirections: run inside the shell process
      * (so that, e.g., myumask changes the shell's own mask). */
     if (builtin != NULL && cmd->nredirs == 0)
-        return builtin(cmd->argc, cmd->argv);
+        return finish_builtin(name, builtin(cmd->argc, cmd->argv));
 
     /* Flush stdio buffers so the child does not inherit and print them again. */
     fflush(NULL);
@@ -307,15 +354,14 @@ int execute_command(const command_t *cmd)
              * stdin: when stdin is a regular file, glibc moves the SHARED file offset
              * back to the child's logical read position, and the parent would read
              * (and run) the following command lines a second time. */
-            fflush(stdout);
-            fflush(stderr);
-            _exit(rc);
+            _exit(finish_builtin(name, rc));
         }
 
         execvp(name, cmd->argv);
         /* execvp only returns on failure. */
         int err = errno;
-        if (err == ENOENT) {
+        if (err == ENOENT ||
+            (err == EACCES && strchr(name, '/') == NULL && !exists_in_path(name))) {
             fprintf(stderr, "minishell: %s: command not found\n", name);
             _exit(127);
         }

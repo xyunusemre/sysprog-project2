@@ -56,7 +56,7 @@ stdin --getline()--> shell_loop --> parse_line --> command_t { argv[], redirs[] 
 | {S2} | `myls -F`, `mydu`, `mydu -n`, inode sets, walk without recursion | RQ2, RQ3, H3 | E2, E3 |
 | {S3} | Link, permission and unlink commands, four-method copy benchmark | RQ4, H1, H2 | E4 |
 
-**Build and tests.** `make` builds `minishell` and the standalone `mycat_bench` with `-std=c11 -Wall -Wextra -Wpedantic` and produces no warnings; `make clean` removes all build output. `make test` runs `tests/test_suite.sh`, which creates a temporary directory, drives `minishell` through its standard input and prints PASS or FAIL for each check. It covers the ten minimum scenarios of the assignment (T1-T10) and further checks of error handling, descriptor leaks and boundary cases: 85 checks, all passing, without root rights. The suite also passes in a build with `-fsanitize=address,undefined`. The experiments are run with `make e1`, `make e2`, `make e3` and `tests/bench.sh` (E4), which write their raw data to `doc/results/`.
+**Build and tests.** `make` builds `minishell` and the standalone `mycat_bench` with `-std=c11 -Wall -Wextra -Wpedantic` and produces no warnings; `make clean` removes all build output. `make test` runs `tests/test_suite.sh`, which creates a temporary directory, drives `minishell` through its standard input and prints PASS or FAIL for each check. It covers the ten minimum scenarios of the assignment (T1-T10) and further checks of error handling, descriptor leaks and boundary cases: 93 checks, all passing, without root rights. The suite also passes in a build with `-fsanitize=address,undefined`. The experiments are run with `make e1`, `make e2`, `make e3`, `make e4` and `make e4-large`, which write their raw data to `doc/results/`.
 
 <!-- part: design -->
 ## 4. Design decisions
@@ -92,7 +92,7 @@ Table 4 summarises the decision on each hypothesis; the subsections below interp
 | Hypothesis | Experiment | Result | Main evidence |
 |---|---|---|---|
 | H1: byte-level system calls are slower than buffered system calls | E4 | Supported | 37.6 s for 1 B against 0.39 s for 128 B and 0.010 s for 64 KiB |
-| H2: larger buffers help, but with diminishing returns | E4 | Supported | 0.39 s, 0.050 s, 0.013 s, 0.010 s for 128 B to 64 KiB |
+| H2: larger buffers help, but with diminishing returns | E4 | Supported | 512 MiB: -43 % from 1 to 8 KiB, only -14 % from 8 to 64 KiB |
 | H3: without hard-link tracking the total is inflated | E3 | Supported | +100 %, +400 %, +900 % for 2, 5, 10 names per file; 0 without hard links |
 | H4: `> f 2>&1` and `2>&1 > f` send output to different targets | E1 | Supported | stderr in the file against stderr on the terminal; identical to bash |
 
@@ -110,4 +110,4 @@ Possible extensions beyond the core scope:
 
 - **Shell:** pipes (`pipe()` with two children), background jobs, signal handling so that Ctrl-C stops only the running command, and descriptor numbers with more than one digit.
 - **Directory analysis:** opening directories relative to a descriptor (`openat()`, `fstatat()`) to remove the `PATH_MAX` limit and the cost of resolving long paths; a parallel walk; reporting allocated size (`st_blocks`) next to logical size.
-- **Benchmark:** a larger source file on a disk-backed file system, cold-cache runs, and a timer with finer resolution, so that the fast variants can be separated.
+- **Benchmark:** cold-cache runs that read from the disk, and copies that include `fsync()`, so that the cost of the storage device is measured as well.

@@ -1,3 +1,8 @@
+/*
+ * file_ops.c - Student 3: mylink, mysymlink, myreadlink, mychmod, myumask, myunlink
+ *              and unlink_demo. Every command checks its arguments (usage: status 2)
+ *              and reports a failed system call with the path (status 1).
+ */
 #include "file_ops.h"
 
 #include <errno.h>
@@ -162,6 +167,8 @@ int builtin_myunlink(int argc, char **argv) {
     return 0;
 }
 
+/* Shows step by step that unlink() removes a name and not the file: the data stays
+ * readable through the open descriptor until the last close(). */
 int builtin_unlink_demo(int argc, char **argv) {
     const char *path;
     int fd;
@@ -171,6 +178,7 @@ int builtin_unlink_demo(int argc, char **argv) {
     ssize_t plen;
     char buf[256];
     ssize_t nread;
+    nlink_t nlink;
 
     if (argc != 2) {
         fprintf(stderr, "usage: unlink_demo file\n");
@@ -211,8 +219,9 @@ int builtin_unlink_demo(int argc, char **argv) {
         close(fd);
         return 1;
     }
+    nlink = st.st_nlink;
     printf("4. Open fd metadata: ino=%lu, st_nlink=%lu (inode still alive while fd is open)\n",
-           (unsigned long)st.st_ino, (unsigned long)st.st_nlink);
+           (unsigned long)st.st_ino, (unsigned long)nlink);
 
     snprintf(proc_path, sizeof(proc_path), "/proc/self/fd/%d", fd);
     plen = readlink(proc_path, proc_target, sizeof(proc_target) - 1);
@@ -247,7 +256,13 @@ int builtin_unlink_demo(int argc, char **argv) {
         fprintf(stderr, "unlink_demo: close '%s': %s\n", path, strerror(errno));
         return 1;
     }
-    printf("7. Closed fd %d -> inode and data blocks can now be reclaimed\n", fd);
+    /* The inode is released only if neither a name nor an open descriptor is left. */
+    if (nlink == 0) {
+        printf("7. Closed fd %d -> inode and data blocks can now be reclaimed\n", fd);
+    } else {
+        printf("7. Closed fd %d -> inode stays: %lu other hard link(s) still name it\n",
+               fd, (unsigned long)nlink);
+    }
 
     return 0;
 }

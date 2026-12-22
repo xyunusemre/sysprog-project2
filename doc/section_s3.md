@@ -15,7 +15,7 @@ The file operations module (`src/file_ops.c`) implements seven shell built-ins b
 * **Permissions and Creation Mask (`mychmod`, `myumask`):**  
   `mychmod` parses a strict octal mode string with `strtol(..., 8)` (rejecting non-octal input or values above `07777`) and applies it via `chmod(2)`. `myumask` uses `umask(2)` to query or update the process file mode creation mask. Because POSIX provides no read-only `umask` query, calling `myumask` without arguments reads and immediately restores the mask (`m = umask(0); umask(m);`). When called without redirections, `myumask` executes directly in the parent shell process so the updated mask persists for subsequent file creations (e.g., `myumask 077` masks `0666` down to `0600`).
 * **Unlink Semantics (`myunlink`, `unlink_demo`):**  
-  `unlink(2)` removes a directory entry and decrements the inode's link count (`st_nlink`), rather than immediately erasing file data. The kernel reclaims the inode and data blocks only when both `st_nlink == 0` **and** the open file descriptor reference count drops to zero. `unlink_demo` demonstrates this distinction step by step: it opens the file with `open(2)`, records `st_nlink` via `fstat(2)`, calls `unlink(2)`, verifies with `access(path, F_OK)` (`ENOENT`) that the name is gone from the directory, shows via `fstat(fd)` (`st_nlink=0`) and `/proc/self/fd/<fd>` (`(deleted)`) that the inode remains alive, reads the full content through `lseek(fd, 0, SEEK_SET)` and `read(2)`, and finally releases the resource with `close(fd)`.
+  `unlink(2)` removes a directory entry and decrements the inode's link count (`st_nlink`), rather than immediately erasing file data. The kernel reclaims the inode and data blocks only when both `st_nlink == 0` **and** the open file descriptor reference count drops to zero. `unlink_demo` demonstrates this distinction step by step: it opens the file with `open(2)`, records `st_nlink` via `fstat(2)`, calls `unlink(2)`, verifies with `access(path, F_OK)` (`ENOENT`) that the name is gone from the directory, shows via `fstat(fd)` (`st_nlink=0`) and `/proc/self/fd/<fd>` (`(deleted)`) that the inode remains alive, reads the full content through `lseek(fd, 0, SEEK_SET)` and `read(2)`, and finally releases the resource with `close(fd)`. If another hard link exists, `st_nlink` stays above 0 and the last step reports that the inode is kept.
 
 ---
 
@@ -28,7 +28,7 @@ To investigate **RQ4** (*What performance difference exists between system-call-
 * **Method C (Character-level stdio):** `fgetc()`/`fputc()` using an `int` variable so `EOF` (`-1`) is never confused with byte `0xFF`.
 * **Method D (Buffered stdio):** `fread()`/`fwrite()` with the same four buffer sizes.
 
-Every run recreates the destination file (`O_WRONLY | O_CREAT | O_TRUNC`, mode `0644` for syscalls; `"wb"` for stdio). In stdio methods, `fflush()` and `ferror()` are checked before `fclose()`, and the return value of `fclose()` is also verified.
+Every run recreates the destination file (`O_WRONLY | O_CREAT | O_TRUNC`, mode `0644` for syscalls; `"wb"` for stdio). In stdio methods, `fflush()` and `ferror()` are checked before `fclose()`, and the return value of `fclose()` is also verified. Before the target is opened, source and target are compared by (`st_dev`, `st_ino`): opening the target truncates it, so copying a file onto itself or onto one of its hard links would destroy the source and is refused.
 
 ### Experimental Setup and Controlled Conditions
 * **Hardware & OS:** Intel Core i5-9300H @ 2.40 GHz (8 logical CPUs), `Linux 6.18.58.1-microsoft-standard-WSL2 x86_64`, `gcc 15.2.0` (`-std=c11 -D_XOPEN_SOURCE=700 -Wall -Wextra -Wpedantic -g`).
@@ -36,6 +36,7 @@ Every run recreates the destination file (`O_WRONLY | O_CREAT | O_TRUNC`, mode `
 * **Independent Variables:** Copy method (A, B, C, D) and buffer size (1 B, 128 B, 1 KiB, 8 KiB, 64 KiB).
 * **Measurement Method:** External timing via `/usr/bin/time -f "%e,%U,%S"` on standalone `./mycat_bench -m <M> [-b <B>] src dst`. Each variant executes 1 unrecorded warm-up run followed by 3 measured runs. Output correctness is verified after each run using `cmp -s src dst` (excluded from the timed interval).
 * **Scope of Measurement:** Timings include reading from the source, writing to the kernel page cache, and flushing user-space stdio buffers (`fflush`/`fclose`); they do **not** include `fsync(2)` to physical disk.
+* **Follow-up with a larger file (`make e4-large`):** 20 MiB is copied in about 10 ms with large buffers, which is the resolution of `/usr/bin/time`. Methods B and D were therefore repeated with 1, 8 and 64 KiB buffers and a 512 MiB file, 1 warm-up and 3 measured runs each, timed with the bash keyword `time` (1 ms resolution). This was run on another machine (virtual machine with 2 CPUs, Intel Xeon @ 2.10 GHz, Linux 6.18.44, `ext4`, `gcc 13.3.0`), so its times are compared only with each other and not with Table E4.1.
 
 ---
 
@@ -68,20 +69,33 @@ All 30 measured runs (10 variants × 3 repetitions) passed byte-for-byte verific
 | B: `read/write` - 8 KiB | 0.013 | 0.000 | 0.010 | ~5,120 |
 | B: `read/write` - 64 KiB | 0.010 | 0.000 | 0.007 | ~640 |
 | C: `fgetc/fputc` - 1 B | 0.117 | 0.103 | 0.007 | ~10,240 (internal 4 KiB) |
-| D: `fread/fwrite` - 128 B | 0.020 | 0.010 | 0.007 | ~10,240 (internal 4 KiB) |
+| D: `fread/fwrite` - 128 B | 0.020 | 0.007 | 0.007 | ~10,240 (internal 4 KiB) |
 | D: `fread/fwrite` - 1 KiB | 0.017 | 0.003 | 0.007 | ~10,240 (internal 4 KiB) |
-| D: `fread/fwrite` - 8 KiB | 0.010 | 0.000 | 0.010 | ~5,120 |
-| D: `fread/fwrite` - 64 KiB | 0.010 | 0.000 | 0.007 | ~640 |
+| D: `fread/fwrite` - 8 KiB | 0.010 | 0.000 | 0.010 | ~7,680 |
+| D: `fread/fwrite` - 64 KiB | 0.010 | 0.000 | 0.007 | ~960 |
 
-![Figure E4.1: 20 MiB File Copy Real Time vs. Buffer Size](results/E4_chart.png)
+The call counts of A and B follow from file size and buffer size; those of C and D were counted with `strace` (glibc 2.39) and may differ slightly in other versions of the library.
+
+![Figure E4.1: Mean real time (s) of copying a 20 MiB file against the buffer size; both axes are logarithmic](results/E4_chart.png)
+
+### Table E4.3: Follow-up with a 512 MiB File, Time in Seconds (all 18 copies PASS)
+
+| Method / Buffer | Run 1 | Run 2 | Run 3 | Mean Real | Mean User | Mean Sys |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B: `read/write` - 1 KiB | 1.250 | 1.137 | 1.510 | **1.299** | 0.074 | 0.956 |
+| B: `read/write` - 8 KiB | 0.761 | 0.753 | 0.724 | **0.746** | 0.012 | 0.401 |
+| B: `read/write` - 64 KiB | 0.658 | 0.622 | 0.643 | **0.641** | 0.001 | 0.298 |
+| D: `fread/fwrite` - 1 KiB | 0.915 | 0.906 | 0.984 | **0.935** | 0.047 | 0.574 |
+| D: `fread/fwrite` - 8 KiB | 0.840 | 0.794 | 0.813 | **0.816** | 0.013 | 0.503 |
+| D: `fread/fwrite` - 64 KiB | 0.733 | 0.785 | 0.856 | **0.791** | 0.008 | 0.404 |
 
 ---
 
 ## 4. Discussion and Hypothesis Evaluation
 
-* **H1 (Supported):** Unbuffered byte-level system calls (Method A) averaged **37.593 s**, whereas buffered system calls (Method B) took **0.390 s** at 128 B (~96× faster) and **0.010 s** at 64 KiB (~3,759× faster). For a 20 MiB file, Method A executes roughly 41.9 million `read`/`write` system calls. Each call triggers a user-to-kernel mode switch, syscall dispatch, and VFS overhead, which directly explains why kernel time dominates Method A (`22.350 s` sys vs. `15.233 s` user).
-* **H2 (Supported):** Increasing the buffer size in Method B yields dramatic initial speedups—dropping from `37.593 s` (1 B) to `0.390 s` (128 B), `0.050 s` (1 KiB), and `0.013 s` (8 KiB)—because the number of system calls scales inversely with buffer size ($\text{syscalls} \approx 2 \times \frac{\text{file size}}{\text{buffer size}}$). Beyond 8 KiB, however, diminishing returns set in: moving from 8 KiB to 64 KiB reduces mean real time only from `0.013 s` to `0.010 s`, as syscall overhead becomes negligible compared to memory-copy bandwidth and process startup cost.
+* **H1 (Supported):** Unbuffered byte-level system calls (Method A) averaged **37.593 s**, whereas buffered system calls (Method B) took **0.390 s** at 128 B (~96× faster) and **0.010 s** at 64 KiB (more than 3,000× faster; the exact factor is uncertain, because 0.010 s is the resolution of the timer). For a 20 MiB file, Method A executes roughly 41.9 million `read`/`write` system calls. Each call triggers a user-to-kernel mode switch, syscall dispatch, and VFS overhead, which directly explains why kernel time dominates Method A (`22.350 s` sys vs. `15.233 s` user).
+* **H2 (Supported):** Increasing the buffer size in Method B yields dramatic initial speedups—dropping from `37.593 s` (1 B) to `0.390 s` (128 B), `0.050 s` (1 KiB), and `0.013 s` (8 KiB)—because the number of system calls scales inversely with buffer size ($\text{syscalls} \approx 2 \times \frac{\text{file size}}{\text{buffer size}}$). Beyond 8 KiB, diminishing returns set in. In Table E4.1 the values for 8 KiB and 64 KiB (`0.013 s` and `0.010 s`) differ by less than the timer resolution, so they cannot show this reliably; the 512 MiB file can (Table E4.3): 8 times larger buffers reduce the time from `1.299 s` to `0.746 s` (43 %) between 1 KiB and 8 KiB, but only from `0.746 s` to `0.641 s` (14 %) between 8 KiB and 64 KiB. The number of calls falls by the same factor in both steps, but the cost of copying the data itself stays and then dominates.
 * **Why Method C and small-buffer Method D outperform Method A and small-buffer Method B:**  
-  Although Method C copies one byte per loop iteration, it averages **0.117 s** (~321× faster than Method A) with only `0.007 s` of sys time. The C standard library (`stdio`) maintains an internal user-space buffer (typically 4 KiB, aligned with `st_blksize`), batching thousands of `fgetc`/`fputc` calls into a single `read`/`write` syscall. Most of Method C's time (`0.103 s`) is spent in user-space function-call overhead. Similarly, Method D at 128 B achieves `0.020 s` versus Method B's `0.390 s` (~19.5× faster) because `stdio` buffers small `fread`/`fwrite` chunks in user space before issuing syscalls. Once the caller's buffer reaches 8 KiB–64 KiB, Method B and Method D converge (`0.010 s`) because both issue roughly the same number of large syscalls.
+  Although Method C copies one byte per loop iteration, it averages **0.117 s** (~321× faster than Method A) with only `0.007 s` of sys time. The C standard library (`stdio`) maintains an internal user-space buffer (typically 4 KiB, aligned with `st_blksize`), batching thousands of `fgetc`/`fputc` calls into a single `read`/`write` syscall. Most of Method C's time (`0.103 s`) is spent in user-space function-call overhead. Similarly, Method D at 128 B achieves `0.020 s` versus Method B's `0.390 s` (~19.5× faster) because `stdio` buffers small `fread`/`fwrite` chunks in user space before issuing syscalls. With 8 KiB and 64 KiB buffers the advantage of `stdio` disappears: both methods reach the timer resolution in Table E4.1, and with the 512 MiB file Method D is slower than Method B (`0.816 s` against `0.746 s` at 8 KiB, `0.791 s` against `0.641 s` at 64 KiB), because it issues more system calls for the same data.
 * **Run-to-Run Variance and Limitations:**  
-  Minor variance (e.g., Method A ranging from `36.64 s` to `39.25 s`, Method B 128 B spiking to `0.51 s` on Run 2) stems from WSL2 virtualization overhead, OS scheduler preemption, and CPU frequency scaling. Additionally, `/usr/bin/time` has 10 ms (`0.01 s`) resolution and `/tmp` is backed by `tmpfs` (RAM), so very fast variants (8 KiB and 64 KiB) hit the measurement floor; larger files (e.g., 200 MiB) on a disk-backed filesystem would further separate 8 KiB and 64 KiB.
+  Minor variance (e.g., Method A ranging from `36.64 s` to `39.25 s`, Method B 128 B spiking to `0.51 s` on Run 2) stems from WSL2 virtualization overhead, OS scheduler preemption, and CPU frequency scaling. Additionally, `/usr/bin/time` has 10 ms (`0.01 s`) resolution and `/tmp` is backed by `tmpfs` (RAM), so the fast variants (8 KiB and 64 KiB) hit the measurement floor; this is why the 512 MiB follow-up was added. Its runs vary by up to 29 % (B, 1 KiB: `1.137 s` to `1.510 s`), which is expected on a shared virtual machine whose page cache is written back to disk in the background. All sources were read from a warm cache, so the results do not describe reading from a cold disk.

@@ -4,6 +4,8 @@
 #   make test        -> builds, then runs tests/test_suite.sh
 #   make e1          -> runs experiment E1 (redirection order)
 #   make e2, make e3 -> runs experiments E2 (traversal) and E3 (inode tracking)
+#   make e4          -> runs experiment E4 (copy methods, 20 MiB file; method A takes long)
+#   make e4-large    -> E4 follow-up with a 512 MiB file (large buffers only)
 #   make clean       -> removes object files, binaries and temporary outputs
 #
 # New .c files under src/ are picked up automatically (wildcard).
@@ -47,9 +49,17 @@ e2: all
 e3: all
 	bash tests/e3_inode.sh
 
+# Experiment E4 (RQ4/H1/H2): writes doc/results/E4.csv and doc/results/E4_large.csv
+e4: all
+	bash tests/bench.sh
+
+e4-large: all
+	E4_BYTES=536870912 E4_OUT=doc/results/E4_large.csv \
+	E4_VARIANTS="B:1024 B:8192 B:65536 D:1024 D:8192 D:65536" bash tests/bench.sh
+
 clean:
 	rm -rf build minishell mycat_bench
 
-.PHONY: all test e1 e2 e3 clean
+.PHONY: all test e1 e2 e3 e4 e4-large clean
 
 -include $(wildcard build/*.d)

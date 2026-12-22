@@ -76,11 +76,24 @@ else
     fail "T9 unlink_demo unlinked name + readable via open fd" "out='$out_demo'"
 fi
 
+# Another hard link keeps the file alive: the last step must not claim that it is released.
+printf 'two names' > two_a.txt && ln two_a.txt two_b.txt
+out_demo=$(run_ms 'unlink_demo two_a.txt' 2>/dev/null)
+if [ ! -e two_a.txt ] && [ "$(cat two_b.txt)" = "two names" ] \
+   && printf '%s\n' "$out_demo" | grep -q 'inode stays: 1 other hard link' \
+   && ! printf '%s\n' "$out_demo" | grep -q 'can now be reclaimed'; then
+    pass "T9 unlink_demo with a second hard link: inode stays"
+else
+    fail "T9 unlink_demo with a second hard link: inode stays" "out='$out_demo'"
+fi
+
 # ---------------------------------------------------------------------------
 # T10: mycat_bench (all 10 variants PASS + identical content)
 # ---------------------------------------------------------------------------
-# Use a 16 KiB binary file so T10 stays fast during 'make test' (Method A = 1 B syscalls).
-head -c 16384 /dev/urandom > bench_src.bin
+# A small file keeps T10 fast (Method A needs two system calls per byte). It is larger than
+# the largest buffer and not a multiple of any buffer size, so every method also has to
+# handle a short last read. The 20 MiB file is used in the experiment (tests/bench.sh).
+head -c 200003 /dev/urandom > bench_src.bin
 out_bench=$(run_ms 'mycat_bench bench_src.bin bench_out' 2>/dev/null)
 rc_bench=$?
 pass_lines=$(printf '%s\n' "$out_bench" | grep -c 'PASS' || true)
@@ -98,4 +111,31 @@ if [ "$rc_bench" -eq 0 ] && [ "$pass_lines" -eq 10 ] && [ "$fail_lines" -eq 0 ] 
     pass "T10 mycat_bench all 10 variants PASS and match source"
 else
     fail "T10 mycat_bench all 10 variants PASS and match source" "rc=$rc_bench pass=$pass_lines fail=$fail_lines cmp=$cmp_ok"
+fi
+
+# The experiment script must record every measurement: 10 variants x 3 runs, each with
+# numeric real, user and system time and a correct copy. Runs on a small file here and
+# writes to the test directory, so doc/results/E4.csv is not touched.
+mkdir -p e4
+if E4_BYTES=100003 E4_OUT="$PWD/e4/E4.csv" bash "$ROOT/tests/bench.sh" > e4/log.txt 2>&1; then
+    rows=$(grep -cE '^[ABCD],[0-9]+,[123],[0-9]+\.[0-9]+,[0-9]+\.[0-9]+,[0-9]+\.[0-9]+,PASS$' e4/E4.csv)
+    total=$(wc -l < e4/E4.csv)
+else
+    rows=0; total=0
+fi
+if [ "$rows" -eq 30 ] && [ "$total" -eq 31 ]; then
+    pass "T10 measurement results are recorded (10 variants x 3 runs)"
+else
+    fail "T10 measurement results are recorded (10 variants x 3 runs)" "valid rows=$rows lines=$total"
+fi
+
+# Copying a file onto itself must be refused before the target is opened (O_TRUNC).
+cp bench_src.bin self.bin && ln self.bin self_link.bin
+run_ms 'mycat_bench -m B -b 8192 self.bin self.bin' 2> self1.err; rc1=$?
+run_ms 'mycat_bench -m D -b 8192 self.bin self_link.bin' 2> self2.err; rc2=$?
+if [ "$rc1:$rc2" = "1:1" ] && cmp -s bench_src.bin self.bin \
+   && grep -q 'are the same file' self1.err && grep -q 'are the same file' self2.err; then
+    pass "T10 source and target being the same file is refused, source unchanged"
+else
+    fail "T10 source and target being the same file is refused, source unchanged" "rc=$rc1:$rc2"
 fi

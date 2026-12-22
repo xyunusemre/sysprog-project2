@@ -126,6 +126,29 @@ printf 'mydu no_such_dir_xyz 2> x9.err\necho once\n' > x9_cmds.txt
 out=$("$MS" < x9_cmds.txt)
 check "X9 commands from a file run exactly once after a redirected built-in" test "$out" = "once"
 
+# execvp() reports EACCES for a PATH entry it cannot use, even if the command exists nowhere.
+# A directory named like the command causes this for every user, also for root.
+mkdir -p path_a/cmd_only_dir_xyz path_b
+printf '#!/bin/sh\n' > path_b/cmd_noexec_xyz && chmod 644 path_b/cmd_noexec_xyz
+out=$(PATH="$PWD/path_a:$PWD/path_b:$PATH"; run_ms 'cmd_only_dir_xyz' 2>&1); st=$?
+check "X10 unusable PATH entry still means command not found (127)" \
+    test "$st:$out" = "127:minishell: cmd_only_dir_xyz: command not found"
+out=$(PATH="$PWD/path_a:$PWD/path_b:$PATH"; run_ms 'cmd_noexec_xyz' 2>&1); st=$?
+check "X10 non-executable file in PATH means permission denied (126)" \
+    test "$st:$out" = "126:minishell: cmd_noexec_xyz: Permission denied"
+
+# /dev/full accepts open() but fails every write() with ENOSPC.
+if [ -c /dev/full ]; then
+    run_ms 'mydu > /dev/full' 2> x11.err; st=$?
+    check "X11 write error of a redirected built-in is reported, status 1" \
+        test "$st:$(cat x11.err)" = "1:minishell: mydu: write error: No space left on device"
+    run_ms 'mydu' > /dev/full 2> x11.err; st=$?
+    check "X11 write error of a built-in in the shell process is reported" \
+        test "$st:$(cat x11.err)" = "1:minishell: mydu: write error: No space left on device"
+else
+    echo "[SKIP] X11 write errors (/dev/full not available)"
+fi
+
 # Write permission denied on the target file (root ignores permission bits, so skip).
 if [ "$(id -u)" -ne 0 ]; then
     echo keep > ro.txt
