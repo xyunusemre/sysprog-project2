@@ -77,8 +77,13 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 | `make e1` | E1: redirection order (RQ1/H4), compared with bash | `doc/results/E1.csv`, `doc/results/E1.md` |
 | `make e2` | E2: traversal time against number of files and depth (RQ2) | `doc/results/E2.csv`, `doc/results/E2.md` |
 | `make e3` | E3: total size with and without inode tracking (RQ3/H3) | `doc/results/E3.csv`, `doc/results/E3.md` |
+| `bash tests/bench.sh` | E4: copy time of the four methods against buffer size (RQ4/H1/H2), 20 MiB file, 3 runs | `doc/results/E4.csv` |
 
-The charts of E2 and E3 are drawn with `python3 doc/results/plot_s2.py` (needs matplotlib).
+The charts are drawn with `python3 doc/results/plot_s2.py` (E2, E3) and `python3 doc/results/plot_s3.py` (E4); both need matplotlib.
+
+## Report
+
+The technical report is `doc/Project_Report.pdf`. It is assembled from the member sections `doc/section_s1.md`, `doc/section_s2.md`, `doc/section_s3.md`, the shared parts in `doc/report/shared.md` and the member names in the table at the top of this file. After a change in any of them, rebuild it with `python3 doc/report/build_report.py` (standard library only; uses Chrome or Chromium to print the PDF).
 
 ## Known limitations
 
