@@ -301,8 +301,16 @@ int execute_command(const command_t *cmd)
         if (apply_redirections(cmd) < 0)
             _exit(1);
 
-        if (builtin != NULL)
-            exit(builtin(cmd->argc, cmd->argv));  /* exit() flushes the child's stdio */
+        if (builtin != NULL) {
+            int rc = builtin(cmd->argc, cmd->argv);
+            /* Flush only the output streams, then _exit(). exit() would also clean up
+             * stdin: when stdin is a regular file, glibc moves the SHARED file offset
+             * back to the child's logical read position, and the parent would read
+             * (and run) the following command lines a second time. */
+            fflush(stdout);
+            fflush(stderr);
+            _exit(rc);
+        }
 
         execvp(name, cmd->argv);
         /* execvp only returns on failure. */

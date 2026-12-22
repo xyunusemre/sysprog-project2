@@ -120,6 +120,12 @@ run_ms 'mydu no_such_dir_xyz 2> x8.err' 'no_such_command_xyz' > x8.out 2> x8.ter
 check "X8 built-in stderr can be redirected"           test -s x8.err
 check "X8 shell stderr unchanged after built-in redirection" grep -q 'command not found' x8.term_err
 
+# Regression: with stdin redirected from a regular FILE (not a pipe), a built-in with a
+# redirection must not make the shell re-run the following lines.
+printf 'mydu no_such_dir_xyz 2> x9.err\necho once\n' > x9_cmds.txt
+out=$("$MS" < x9_cmds.txt)
+check "X9 commands from a file run exactly once after a redirected built-in" test "$out" = "once"
+
 # Write permission denied on the target file (root ignores permission bits, so skip).
 if [ "$(id -u)" -ne 0 ]; then
     echo keep > ro.txt

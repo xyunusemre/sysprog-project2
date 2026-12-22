@@ -1,6 +1,6 @@
 # Student 1: Mini-Shell and Redirection
 
-*Report section of Student 1 ([Name, number]). Subsection numbers follow the report structure in Section 9 of the assignment; they are merged into the shared report.*
+*Report section of Student 1 (Yunus Emre Kahraman, B221202026). Subsection numbers follow the report structure in Section 9 of the assignment; they are merged into the shared report.*
 
 ## 2. Technical background (shell part)
 
@@ -42,7 +42,7 @@ All built-ins share one signature, `int builtin_xxx(int argc, char **argv)`, and
 
 **Errors and exit statuses.** `execvp()` failures are reported with the command name: `ENOENT` as "command not found" (status 127), other errors such as `EACCES` with `strerror()` (status 126). These are the values bash uses, so the results can be compared. A child killed by a signal gives 128 + signal number. At end of input minishell exits with the status of its last command, which lets the test script check exit codes.
 
-**Resource management.** The line buffer of `getline()` is reused and freed once at exit; the `command_t` of every line, including every error path of the parser, is released by `free_command()`. `fflush(NULL)` is called before every `fork()` so that text still in the parent's stdio buffers is not copied into the child and printed twice. The build produces no warnings with `-Wall -Wextra -Wpedantic`, valgrind reports no leaks, and test X6 checks that a redirected command sees exactly the same descriptors as an unredirected one (no leaked temporaries).
+**Resource management.** The line buffer of `getline()` is reused and freed once at exit; the `command_t` of every line, including every error path of the parser, is released by `free_command()`. `fflush(NULL)` is called before every `fork()` so that text still in the parent's stdio buffers is not copied into the child and printed twice. A built-in that runs in a child flushes only stdout and stderr and leaves with `_exit()`: with `exit()`, glibc would also clean up stdin and, when stdin is a regular file (`./minishell < cmds.txt`), move the file offset that parent and child share back to the child's read position, so the parent would run the following lines again (regression test X9). The build produces no warnings with `-Wall -Wextra -Wpedantic`, valgrind reports no leaks, and test X6 checks that a redirected command sees exactly the same descriptors as an unredirected one (no leaked temporaries).
 
 **Non-interactive use.** The prompt is printed only when standard input is a terminal (`isatty(0)`). Commands can therefore be piped into minishell, which is how the automated tests and experiment E1 drive it.
 
@@ -57,7 +57,7 @@ All built-ins share one signature, `int builtin_xxx(int argc, char **argv)`, and
 - **Reference:** each command line is also run with GNU bash 5.2.21; the minishell result must be identical.
 - **Repetitions:** every scenario is run 3 times with minishell to check that the result is deterministic.
 - **Tool:** `make e1` (`tests/e1_redirection.sh`), which writes `doc/results/E1.csv` and `doc/results/E1.md`.
-- **Environment:** [OS and kernel: `uname -sr`], [file system: `df -T .`], [gcc version].
+- **Environment:** Linux 6.18.44-fc-v4990, ext4 file system, gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU bash, version 5.2.21(1)-release. E1 checks behaviour, not speed, so the result does not depend on the hardware.
 
 ## 6. Results: E1
 
@@ -74,7 +74,7 @@ All built-ins share one signature, `int builtin_xxx(int argc, char **argv)`, and
 | 7 | `cmd > f.txt 2> f.txt` | lost (overwritten) | f.txt | `f.txt=[ERR]` | yes |
 | 8 | `cmd > a.txt > b.txt` | b.txt | terminal-stderr | `a.txt=[] b.txt=[OUT]` | yes |
 
-All 8 scenarios gave the same result in all 3 runs and matched bash. The automated tests T1-T5 and the extra checks X1-X8 pass (`make test`).
+All 8 scenarios gave the same result in all 3 runs and matched bash. The automated tests T1-T5 and the extra checks X1-X9 pass (`make test`).
 
 **Table E1.2.** Descriptor table step by step for scenarios 1 and 2 (`tty` = the terminal inherited from the shell).
 

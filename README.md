@@ -4,7 +4,7 @@ Sakarya University, Software Engineering, System Programming 2026-2027 Fall, Ter
 
 | Member | Module |
 |---|---|
-| [Name (number)] | Student 1: mini-shell and redirection |
+| Yunus Emre Kahraman (B221202026) | Student 1: mini-shell and redirection |
 | Taha Dervişoğlu (B221202066) | Student 2: directory and inode analysis |
 | [Name (number)] | Student 3: file operations and benchmark |
 
@@ -66,7 +66,7 @@ Scenarios are named after the minimum test list of the assignment (T1-T10); extr
 
 | File | Scenarios |
 |---|---|
-| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X8: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection |
+| `tests/t_shell.sh` | T1-T5: command execution, `>`, `>>`, `<`, `2>&1` order, `3>`/`9>`; X1-X9: quoting, syntax errors, exit codes, descriptor leaks, built-in redirection |
 | `tests/t_dir.sh` | T6-T7: `myls -F` suffixes and order; `mydu` totals with and without hard links, links to parents, deep trees, permission errors |
 | `tests/t_fileops.sh` | T8-T10: links, chmod/umask, unlink, benchmark |
 
